@@ -90,6 +90,8 @@ class VllmConfig:
     # Tensor parallelism stays inside each node; MoE EP degree is tp_size * dp_size.
     # 1 keeps each engine as an independent TP group.
     dp_size: int = 1
+    # Allow the frontend to return when its local requests finish.
+    dp_local_request_completion: bool = False
 
     # Memory (None = auto-compute from connector overhead; see VllmEngine)
     mem_fraction_static: Optional[float] = None

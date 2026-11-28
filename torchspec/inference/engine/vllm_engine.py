@@ -608,7 +608,22 @@ class VllmEngine(InferenceEngine, RayActor):
                 if i < len(packed_loss_mask_list):
                     packed_loss_mask_map[did] = packed_loss_mask_list[i]
 
-        outputs = self._engine.generate(prompts, sampling_params, use_tqdm=False)
+        if (
+            getattr(self.args, "vllm_dp_local_request_completion", False)
+            and getattr(self.args, "vllm_dp_size", 1) > 1
+        ):
+            # EngineCore still synchronizes the DP wave.
+            llm_engine = self._engine.llm_engine
+            original_has_unfinished = llm_engine.has_unfinished_requests
+            llm_engine.has_unfinished_requests = (
+                lambda: llm_engine.get_num_unfinished_requests() > 0
+            )
+            try:
+                outputs = self._engine.generate(prompts, sampling_params, use_tqdm=False)
+            finally:
+                llm_engine.has_unfinished_requests = original_has_unfinished
+        else:
+            outputs = self._engine.generate(prompts, sampling_params, use_tqdm=False)
 
         results = []
         for i, output in enumerate(outputs):
